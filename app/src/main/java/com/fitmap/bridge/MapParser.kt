@@ -24,71 +24,72 @@ object MapParser {
             .ifEmpty { rawTitle.trim() }
 
         val action = detectAction(lower)
-        val label = when {
-            distance.isNotEmpty() -> "$distance • $cleanInstruction"
-            else -> cleanInstruction
-        }.take(60)
+        val street = cleanInstruction
+            .replace(Regex("""(?i)^(rẽ phải vào|rẽ trái vào|đi thẳng vào|chếch phải vào|chếch trái vào|quay đầu tại|turn right onto|turn left onto)\s*"""), "")
+            .trim()
+            .ifEmpty { cleanInstruction }
+            .take(50)
 
         if (singleLineMode) {
             val arrow = when (action) {
-                "LEFT" -> "↰"
-                "RIGHT" -> "↱"
-                "SLIGHT_LEFT" -> "↖"
-                "SLIGHT_RIGHT" -> "↗"
-                "UTURN" -> "↶"
-                "ROUNDABOUT" -> "↻"
-                "ARRIVE" -> "★"
-                else -> "↑"
+                "LEFT" -> "<=="
+                "RIGHT" -> "==>"
+                "SLIGHT_LEFT" -> "\\^"
+                "SLIGHT_RIGHT" -> "^/"
+                "UTURN" -> "U v"
+                "ROUNDABOUT" -> "(O)>"
+                "ARRIVE" -> "[X]"
+                else -> "^^^"
             }
             val title = "$arrow ${if (distance.isNotEmpty()) distance else actionText(action)}"
-            val body = cleanInstruction.ifEmpty { actionText(action) }
+            val body = street.ifEmpty { actionText(action) }
             return ParsedNav(action, distance, cleanInstruction, title, body)
         }
 
         val diagram = when (action) {
             "RIGHT" -> listOf(
-                "  ┃",
-                "  ┣━━►",
-                "  ┃"
+                "┃",
+                "┣━━>",
+                "┃"
             ).joinToString("\n")
             "LEFT" -> listOf(
-                "     ┃",
-                "  ◄━━┫",
-                "     ┃"
+                "        ┃",
+                "<━━┫",
+                "        ┃"
             ).joinToString("\n")
             "SLIGHT_RIGHT" -> listOf(
-                "     ▲",
-                "   ╱",
-                "  ┃"
+                "     ^",
+                "   /",
+                "┃"
             ).joinToString("\n")
             "SLIGHT_LEFT" -> listOf(
-                "  ▲",
-                "   ╲",
-                "    ┃"
+                "^",
+                " \\",
+                "   ┃"
             ).joinToString("\n")
             "UTURN" -> listOf(
-                "  ┏━┓",
-                "  ┃ ▼",
-                "  ┃"
+                "┏━┓",
+                "┃   v",
+                "┃"
             ).joinToString("\n")
             "ROUNDABOUT" -> listOf(
-                "  ╭─╮",
-                "  │●│►",
-                "  ╰─╯"
+                "┌─┐",
+                "│O│>",
+                "└─┘"
             ).joinToString("\n")
             "ARRIVE" -> listOf(
-                "  ★ ĐÍCH",
-                "  ┃"
+                "[X] DICH",
+                "┃"
             ).joinToString("\n")
             else -> listOf(
-                "  ▲",
-                "  ┃",
-                "  ┃"
+                "^",
+                "┃",
+                "┃"
             ).joinToString("\n")
         }
 
         val title = if (distance.isNotEmpty()) "$distance - ${actionText(action)}" else actionText(action)
-        val body = "$diagram\n$label"
+        val body = "$diagram\n$street"
         return ParsedNav(action, distance, cleanInstruction, title, body)
     }
 
