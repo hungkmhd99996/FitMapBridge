@@ -12,6 +12,11 @@ object MapParser {
 
     private val distanceRegex = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|ft|mi))""", RegexOption.IGNORE_CASE)
 
+    // Chỉnh số này để dịch sơ đồ sang phải (tăng số) hoặc sang trái (giảm số)
+    private val p = "\u00A0".repeat(9)
+    private val pSmall = "\u00A0".repeat(6)
+    private val pTiny = "\u00A0".repeat(4)
+
     fun parse(rawTitle: String, rawText: String, singleLineMode: Boolean): ParsedNav {
         val combined = "$rawTitle $rawText".trim()
         val lower = combined.lowercase()
@@ -48,43 +53,43 @@ object MapParser {
 
         val diagram = when (action) {
             "RIGHT" -> listOf(
-                "┃",
-                "┣━━>",
-                "┃"
+                "${p}┃",
+                "${p}┣━━>",
+                "${p}┃"
             ).joinToString("\n")
             "LEFT" -> listOf(
-                "        ┃",
-                "<━━┫",
-                "        ┃"
+                "${p}        ┃",
+                "${pTiny}<━━┫",
+                "${p}        ┃"
             ).joinToString("\n")
             "SLIGHT_RIGHT" -> listOf(
-                "     ^",
-                "   /",
-                "┃"
+                "${p}     ^",
+                "${p}   /",
+                "${p}┃"
             ).joinToString("\n")
             "SLIGHT_LEFT" -> listOf(
-                "^",
-                " \\",
-                "   ┃"
+                "${pSmall}^",
+                "${pSmall} \\",
+                "${p}┃"
             ).joinToString("\n")
             "UTURN" -> listOf(
-                "┏━┓",
-                "┃   v",
-                "┃"
+                "${pSmall}┏━┓",
+                "${pSmall}┃   v",
+                "${pSmall}┃"
             ).joinToString("\n")
             "ROUNDABOUT" -> listOf(
-                "┌─┐",
-                "│O│>",
-                "└─┘"
+                "${pSmall}┌─┐",
+                "${pSmall}│O│>",
+                "${pSmall}└─┘"
             ).joinToString("\n")
             "ARRIVE" -> listOf(
-                "[X] DICH",
-                "┃"
+                "${pTiny}[X] DICH",
+                "${p}┃"
             ).joinToString("\n")
             else -> listOf(
-                "^",
-                "┃",
-                "┃"
+                "${p}^",
+                "${p}┃",
+                "${p}┃"
             ).joinToString("\n")
         }
 
