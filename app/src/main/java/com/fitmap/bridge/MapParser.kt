@@ -12,86 +12,99 @@ object MapParser {
 
     private val distanceRegex = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|ft|mi))""", RegexOption.IGNORE_CASE)
 
-    // Chỉnh số 9 nếu muốn dịch sơ đồ sang phải (tăng) hoặc sang trái (giảm)
-    private val p = "\u00A0".repeat(9)
-    private val pSmall = "\u00A0".repeat(6)
-    private val pTiny = "\u00A0".repeat(4)
+    // Hàm căn giữa tương đối theo chiều ngang màn hình Watch Fit SE (~24 ký tự thường)
+    private fun padCenter(text: String, visualWidth: Int = text.length): String {
+        val totalSlots = 24
+        val spaces = ((totalSlots - visualWidth) / 2).coerceAtLeast(0)
+        return "\u00A0".repeat(spaces) + text
+    }
 
     fun parse(rawTitle: String, rawText: String, singleLineMode: Boolean): ParsedNav {
         val combined = "$rawTitle $rawText".trim()
         val lower = combined.lowercase()
 
         val distance = distanceRegex.find(combined)?.value?.replace(" ", "") ?: ""
-        val cleanInstruction = rawText
+        val rawBody = rawText
             .replace(distanceRegex, "")
             .replace(Regex("""\s+"""), " ")
             .trim()
             .ifEmpty { rawTitle.trim() }
 
         val action = detectAction(lower)
-        val street = cleanInstruction
-            .replace(Regex("""(?i)^(rẽ phải vào|rẽ trái vào|đi thẳng vào|chếch phải vào|chếch trái vào|quay đầu tại|turn right onto|turn left onto)\s*"""), "")
-            .trim()
-            .ifEmpty { actionText(action) }
-            .take(50)
 
-        val distLine = if (distance.isNotEmpty()) distance else actionText(action)
+        // Lọc bỏ các cụm từ dài dòng để hiện thẳng tên đường
+        val street = rawBody
+            .replace(
+                Regex(
+                    """(?i)^(rẽ phải vào|rẽ trái vào|đi thẳng về hướng|đi thẳng vào|đi thẳng theo|về hướng|tiếp tục đi thẳng|tiếp tục|chếch phải vào|chếch trái vào|chếch sang phải|chếch sang trái|quay đầu tại|quay đầu|turn right onto|turn left onto|head toward|continue onto|keep right onto|keep left onto)\s*"""
+                ),
+                ""
+            )
+            .replace(Regex("""^[•\-–:,.\s]+"""), "")
+            .trim()
+            .take(45)
 
         if (singleLineMode) {
             val arrow = when (action) {
-                "LEFT" -> "<━━"
-                "RIGHT" -> "━━>"
-                "SLIGHT_LEFT" -> "\\^"
-                "SLIGHT_RIGHT" -> "^/"
-                "UTURN" -> "┏━┓"
-                "ROUNDABOUT" -> "(O)>"
-                "ARRIVE" -> "[X]"
-                else -> "^^^"
+                "LEFT" -> "←"
+                "RIGHT" -> "→"
+                "SLIGHT_LEFT" -> "↖"
+                "SLIGHT_RIGHT" -> "↗"
+                "UTURN" -> "←↑"
+                "ROUNDABOUT" -> "↗→"
+                "ARRIVE" -> "★"
+                else -> "↑"
             }
-            return ParsedNav(action, distance, cleanInstruction, "$arrow $distLine", street)
+            val header = if (distance.isNotEmpty()) "$arrow $distance" else "$arrow ${actionText(action)}"
+            val bodyText = if (street.isNotEmpty() && !street.equals(actionText(action), ignoreCase = true)) {
+                street
+            } else {
+                actionText(action)
+            }
+            return ParsedNav(action, distance, rawBody, header, bodyText)
         }
 
+        // Sơ đồ mũi tên đã căn giữa bằng khoảng trắng không ngắt dòng (\u00A0)
         val diagram = when (action) {
             "RIGHT" -> listOf(
-                "${p}┏━━>",
-                "${p}┃"
+                padCenter("┏━→", 4),
+                padCenter("┃  ", 4)
             ).joinToString("\n")
             "LEFT" -> listOf(
-                "${pTiny}<━━┓",
-                "${pTiny}       ┃"
+                padCenter("←━┓", 4),
+                padCenter("  ┃", 4)
             ).joinToString("\n")
-            "SLIGHT_RIGHT" -> listOf(
-                "${p}    ^",
-                "${p}  /",
-                "${p}┃"
-            ).joinToString("\n")
-            "SLIGHT_LEFT" -> listOf(
-                "${pSmall}^",
-                "${pSmall} \\",
-                "${p}┃"
-            ).joinToString("\n")
+            "SLIGHT_RIGHT" -> padCenter("↗", 2)
+            "SLIGHT_LEFT" -> padCenter("↖", 2)
             "UTURN" -> listOf(
-                "${pSmall}┏━┓",
-                "${pSmall}┃   v"
+                padCenter("┏━┓", 4),
+                padCenter("┃ ┃", 4)
             ).joinToString("\n")
             "ROUNDABOUT" -> listOf(
-                "${pSmall}┌─┐",
-                "${pSmall}│O│>",
-                "${pSmall}└─┘"
+                padCenter("┌─┐", 4),
+                padCenter("│O│→", 5),
+                padCenter("└─┘", 4)
             ).joinToString("\n")
-            "ARRIVE" -> listOf(
-                "${pTiny}[X] DICH"
-            ).joinToString("\n")
-            else -> listOf(
-                "${p}^",
-                "${p}┃"
-            ).joinToString("\n")
+            "ARRIVE" -> padCenter("[X] ĐÍCH", 8)
+            else -> padCenter("↑", 2)
         }
 
-        // Bố cục giống ảnh mẫu: tiêu đề là tên hành động ngắn, dưới là Sơ đồ -> Số mét -> Tên đường
+        val lines = mutableListOf<String>()
+        lines.add(diagram)
+
+        // Chỉ thêm dòng số mét khi thực sự có khoảng cách (không lặp lại chữ "Đi thẳng")
+        if (distance.isNotEmpty()) {
+            lines.add(padCenter(distance))
+        }
+
+        // Chỉ thêm tên đường nếu khác với tiêu đề
+        if (street.isNotEmpty() && !street.equals(actionText(action), ignoreCase = true)) {
+            lines.add(street)
+        }
+
         val title = actionText(action)
-        val body = "$diagram\n${pSmall}$distLine\n$street"
-        return ParsedNav(action, distance, cleanInstruction, title, body)
+        val body = lines.joinToString("\n")
+        return ParsedNav(action, distance, rawBody, title, body)
     }
 
     private fun detectAction(lower: String): String {
