@@ -1,5 +1,7 @@
 package com.fitmap.bridge
 
+import android.content.Context
+
 data class ParsedNav(
     val action: String,
     val distance: String,
@@ -10,12 +12,38 @@ data class ParsedNav(
 
 object MapParser {
 
+    const val KEY_TOTAL_SLOTS = "cfg_total_slots"
+    const val KEY_LEFT_STEM = "cfg_left_stem"
+    const val KEY_RIGHT_STEM = "cfg_right_stem"
+    const val KEY_DIST_OFFSET = "cfg_dist_offset"
+
+    @Volatile var totalSlots: Int = 24
+    @Volatile var leftStemSpaces: Int = 6
+    @Volatile var rightStemSpaces: Int = 0
+    @Volatile var distOffset: Int = 0
+
     private val distanceRegex = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|ft|mi))""", RegexOption.IGNORE_CASE)
 
-    // Hàm căn giữa tương đối theo chiều ngang màn hình Watch Fit SE (~24 ký tự thường)
-    private fun padCenter(text: String, visualWidth: Int = text.length): String {
-        val totalSlots = 24
-        val spaces = ((totalSlots - visualWidth) / 2).coerceAtLeast(0)
+    fun loadConfig(context: Context) {
+        val prefs = context.getSharedPreferences(MapsListenerService.PREFS_NAME, Context.MODE_PRIVATE)
+        totalSlots = prefs.getInt(KEY_TOTAL_SLOTS, 24)
+        leftStemSpaces = prefs.getInt(KEY_LEFT_STEM, 6)
+        rightStemSpaces = prefs.getInt(KEY_RIGHT_STEM, 0)
+        distOffset = prefs.getInt(KEY_DIST_OFFSET, 0)
+    }
+
+    fun saveConfig(context: Context) {
+        context.getSharedPreferences(MapsListenerService.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_TOTAL_SLOTS, totalSlots)
+            .putInt(KEY_LEFT_STEM, leftStemSpaces)
+            .putInt(KEY_RIGHT_STEM, rightStemSpaces)
+            .putInt(KEY_DIST_OFFSET, distOffset)
+            .apply()
+    }
+
+    private fun padCenter(text: String, visualWidth: Int = text.length, extraOffset: Int = 0): String {
+        val spaces = (((totalSlots - visualWidth) / 2) + extraOffset).coerceAtLeast(0)
         return "\u00A0".repeat(spaces) + text
     }
 
@@ -32,7 +60,6 @@ object MapParser {
 
         val action = detectAction(lower)
 
-        // Lọc bỏ các cụm từ dài dòng để hiện thẳng tên đường
         val street = rawBody
             .replace(
                 Regex(
@@ -64,15 +91,17 @@ object MapParser {
             return ParsedNav(action, distance, rawBody, header, bodyText)
         }
 
-        // Sơ đồ mũi tên đã căn giữa bằng khoảng trắng không ngắt dòng (\u00A0)
+        val leftPad = ((totalSlots - 4) / 2).coerceAtLeast(0)
+        val rightPad = ((totalSlots - 4) / 2).coerceAtLeast(0)
+
         val diagram = when (action) {
             "RIGHT" -> listOf(
-                padCenter("┏━→", 4),
-                padCenter("┃  ", 4)
+                "\u00A0".repeat(rightPad) + "┏━→",
+                "\u00A0".repeat((rightPad + rightStemSpaces).coerceAtLeast(0)) + "┃"
             ).joinToString("\n")
             "LEFT" -> listOf(
-                padCenter("←━┓", 4),
-                padCenter("  ┃", 4)
+                "\u00A0".repeat(leftPad) + "←━┓",
+                "\u00A0".repeat((leftPad + leftStemSpaces).coerceAtLeast(0)) + "┃"
             ).joinToString("\n")
             "SLIGHT_RIGHT" -> padCenter("↗", 2)
             "SLIGHT_LEFT" -> padCenter("↖", 2)
@@ -92,12 +121,10 @@ object MapParser {
         val lines = mutableListOf<String>()
         lines.add(diagram)
 
-        // Chỉ thêm dòng số mét khi thực sự có khoảng cách (không lặp lại chữ "Đi thẳng")
         if (distance.isNotEmpty()) {
-            lines.add(padCenter(distance))
+            lines.add(padCenter(distance, distance.length, distOffset))
         }
 
-        // Chỉ thêm tên đường nếu khác với tiêu đề
         if (street.isNotEmpty() && !street.equals(actionText(action), ignoreCase = true)) {
             lines.add(street)
         }
