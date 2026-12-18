@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(switchSingleLine)
 
         val btnTestBlock = Button(this).apply {
-            text = "Test mẫu: Sơ đồ khối Unicode"
+            text = "Test mẫu: Mũi tên móc câu"
             setOnClickListener {
                 MapsListenerService.sendTestNotification(this@MainActivity, singleLine = false)
             }
@@ -102,6 +102,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
         root.addView(btnTestLine)
+
+        val btnTestEmoji = Button(this).apply {
+            text = "Test bộ Emoji mũi tên"
+            setOnClickListener {
+                MapsListenerService.postBridgeNotification(
+                    this@MainActivity,
+                    title = "Test Emoji",
+                    body = "1: ↪️ ↩️ ⬆️\n2: ➡️ ⬅️ ↗️ ↖️\n3: 🔄 ↱ ↰ → ← ↑",
+                    onlyAlertOnce = false
+                )
+            }
+        }
+        root.addView(btnTestEmoji)
 
         val scroll = ScrollView(this).apply {
             addView(root)
