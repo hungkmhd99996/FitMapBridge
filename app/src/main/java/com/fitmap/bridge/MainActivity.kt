@@ -4,9 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -24,28 +26,29 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        MapParser.loadConfig(this)
         val prefs = getSharedPreferences(MapsListenerService.PREFS_NAME, Context.MODE_PRIVATE)
-        val pad = (20 * resources.displayMetrics.density).toInt()
+        val pad = (18 * resources.displayMetrics.density).toInt()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
 
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "FitMap Bridge"
             textSize = 24f
+            setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, pad / 2)
-        }
-        root.addView(title)
+        })
 
         statusText = TextView(this).apply {
             textSize = 15f
-            setPadding(0, 0, 0, pad)
+            setPadding(0, 0, 0, pad / 2)
         }
         root.addView(statusText)
 
-        val btnNotifyPerm = Button(this).apply {
+        root.addView(Button(this).apply {
             text = "1. Cấp quyền gửi thông báo (Android 13+)"
             setOnClickListener {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -56,74 +59,184 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
-        }
-        root.addView(btnNotifyPerm)
+        })
 
-        val btnListenerPerm = Button(this).apply {
+        root.addView(Button(this).apply {
             text = "2. Bật quyền truy cập thông báo"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
-        }
-        root.addView(btnListenerPerm)
+        })
 
-        val switchEnabled = Switch(this).apply {
+        root.addView(Switch(this).apply {
             text = "Bật chuyển đổi từ Google Maps"
             isChecked = prefs.getBoolean(MapsListenerService.KEY_ENABLED, true)
-            setPadding(0, pad, 0, pad / 2)
+            setPadding(0, pad / 2, 0, pad / 4)
             setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean(MapsListenerService.KEY_ENABLED, isChecked).apply()
             }
-        }
-        root.addView(switchEnabled)
+        })
 
-        val switchSingleLine = Switch(this).apply {
+        root.addView(Switch(this).apply {
             text = "Chế độ mũi tên 1 dòng"
             isChecked = prefs.getBoolean(MapsListenerService.KEY_SINGLE_LINE, false)
-            setPadding(0, 0, 0, pad)
+            setPadding(0, 0, 0, pad / 2)
             setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean(MapsListenerService.KEY_SINGLE_LINE, isChecked).apply()
             }
-        }
-        root.addView(switchSingleLine)
+        })
 
-        val btnTestBlock = Button(this).apply {
-            text = "Test mẫu: Mũi tên móc câu"
-            setOnClickListener {
-                MapsListenerService.sendTestNotification(this@MainActivity, singleLine = false)
+        // Khu vực căn chỉnh mũi tên trực tiếp
+        root.addView(TextView(this).apply {
+            text = "Căn chỉnh mũi tên trên đồng hồ"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, pad / 2, 0, pad / 4)
+        })
+
+        root.addView(createStepperRow(
+            label = "Dịch cả sơ đồ ra giữa",
+            min = 8,
+            max = 40,
+            getValue = { MapParser.totalSlots },
+            setValue = {
+                MapParser.totalSlots = it
+                MapParser.saveConfig(this)
             }
-        }
-        root.addView(btnTestBlock)
+        ))
 
-        val btnTestLine = Button(this).apply {
+        root.addView(createStepperRow(
+            label = "Nét dọc ┃ của Rẽ trái",
+            min = 0,
+            max = 16,
+            getValue = { MapParser.leftStemSpaces },
+            setValue = {
+                MapParser.leftStemSpaces = it
+                MapParser.saveConfig(this)
+            }
+        ))
+
+        root.addView(createStepperRow(
+            label = "Nét dọc ┃ của Rẽ phải",
+            min = 0,
+            max = 12,
+            getValue = { MapParser.rightStemSpaces },
+            setValue = {
+                MapParser.rightStemSpaces = it
+                MapParser.saveConfig(this)
+            }
+        ))
+
+        root.addView(createStepperRow(
+            label = "Dịch dòng số mét",
+            min = -10,
+            max = 10,
+            getValue = { MapParser.distOffset },
+            setValue = {
+                MapParser.distOffset = it
+                MapParser.saveConfig(this)
+            }
+        ))
+
+        root.addView(TextView(this).apply {
+            text = "Bấm test sau mỗi lần chỉnh:"
+            textSize = 14f
+            setPadding(0, pad / 2, 0, pad / 4)
+        })
+
+        root.addView(Button(this).apply {
+            text = "Test Rẽ trái (←━┓)"
+            setOnClickListener {
+                val parsed = MapParser.parse("Rẽ trái", "30m vào Phố Huế", singleLineMode = false)
+                MapsListenerService.postBridgeNotification(this@MainActivity, parsed.title, parsed.body, onlyAlertOnce = false)
+            }
+        })
+
+        root.addView(Button(this).apply {
+            text = "Test Rẽ phải (┏━→)"
+            setOnClickListener {
+                val parsed = MapParser.parse("Rẽ phải", "150m vào Phố Huế", singleLineMode = false)
+                MapsListenerService.postBridgeNotification(this@MainActivity, parsed.title, parsed.body, onlyAlertOnce = false)
+            }
+        })
+
+        root.addView(Button(this).apply {
+            text = "Test Đi thẳng (↑)"
+            setOnClickListener {
+                val parsed = MapParser.parse("Đi thẳng", "200m theo Trần Hưng Đạo", singleLineMode = false)
+                MapsListenerService.postBridgeNotification(this@MainActivity, parsed.title, parsed.body, onlyAlertOnce = false)
+            }
+        })
+
+        root.addView(Button(this).apply {
             text = "Test mẫu: Mũi tên 1 dòng"
             setOnClickListener {
                 MapsListenerService.sendTestNotification(this@MainActivity, singleLine = true)
             }
-        }
-        root.addView(btnTestLine)
+        })
 
-        val btnTestEmoji = Button(this).apply {
-            text = "Test bộ Emoji mũi tên"
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun createStepperRow(
+        label: String,
+        min: Int,
+        max: Int,
+        getValue: () -> Int,
+        setValue: (Int) -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 6, 0, 6)
+        }
+
+        val labelView = TextView(this).apply {
+            text = label
+            textSize = 15f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val valueView = TextView(this).apply {
+            text = getValue().toString()
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minWidth = (40 * resources.displayMetrics.density).toInt()
+        }
+
+        val btnMinus = Button(this).apply {
+            text = "−"
+            minimumWidth = 0
+            minWidth = (46 * resources.displayMetrics.density).toInt()
             setOnClickListener {
-                MapsListenerService.postBridgeNotification(
-                    this@MainActivity,
-                    title = "Test Emoji",
-                    body = "1: ↪️ ↩️ ⬆️\n2: ➡️ ⬅️ ↗️ ↖️\n3: 🔄 ↱ ↰ → ← ↑",
-                    onlyAlertOnce = false
-                )
+                val next = (getValue() - 1).coerceIn(min, max)
+                setValue(next)
+                valueView.text = next.toString()
             }
         }
-        root.addView(btnTestEmoji)
 
-        val scroll = ScrollView(this).apply {
-            addView(root)
+        val btnPlus = Button(this).apply {
+            text = "+"
+            minimumWidth = 0
+            minWidth = (46 * resources.displayMetrics.density).toInt()
+            setOnClickListener {
+                val next = (getValue() + 1).coerceIn(min, max)
+                setValue(next)
+                valueView.text = next.toString()
+            }
         }
-        setContentView(scroll)
+
+        row.addView(labelView)
+        row.addView(btnMinus)
+        row.addView(valueView)
+        row.addView(btnPlus)
+        return row
     }
 
     override fun onResume() {
         super.onResume()
+        MapParser.loadConfig(this)
         updateStatus()
     }
 
