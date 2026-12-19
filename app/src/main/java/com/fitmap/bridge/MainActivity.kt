@@ -227,7 +227,30 @@ class MainActivity : AppCompatActivity() {
         })
 
         setContentView(ScrollView(this).apply { addView(root) })
-    }
+    }        root.addView(Button(this).apply {
+            text = "Test báo Camera phạt nguội (Waze)"
+            setOnClickListener {
+                MapsListenerService.postBridgeNotification(
+                    this@MainActivity,
+                    title = "[!] CAM TOC DO",
+                    body = "450m phia truoc\nĐường Trần Hưng Đạo",
+                    onlyAlertOnce = false
+                )
+            }
+        })
+
+        root.addView(Button(this).apply {
+            text = "Test báo Biển tốc độ & Quá tốc độ (OSM)"
+            setOnClickListener {
+                MapsListenerService.postBridgeNotification(
+                    this@MainActivity,
+                    title = "[50] BIEN TOC DO",
+                    body = "Gioi han: 50 km/h\nToc do: 55 km/h\nĐường Trần Hưng Đạo",
+                    onlyAlertOnce = false
+                )
+            }
+        })
+
 
     private fun createStepperRow(
         label: String,
