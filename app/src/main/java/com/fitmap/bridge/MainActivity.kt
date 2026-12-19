@@ -226,8 +226,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        setContentView(ScrollView(this).apply { addView(root) })
-    }        root.addView(Button(this).apply {
+        root.addView(Button(this).apply {
             text = "Test báo Camera phạt nguội (Waze)"
             setOnClickListener {
                 MapsListenerService.postBridgeNotification(
@@ -251,6 +250,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
 
     private fun createStepperRow(
         label: String,
