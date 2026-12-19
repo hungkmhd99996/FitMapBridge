@@ -28,6 +28,15 @@ class MainActivity : AppCompatActivity() {
 
         MapParser.loadConfig(this)
         val prefs = getSharedPreferences(MapsListenerService.PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Tự động khởi chạy lại các dịch vụ cảnh báo nếu đã bật sẵn
+        if (prefs.getBoolean(WazeCameraMonitor.KEY_WAZE_ENABLED, false)) {
+            WazeCameraMonitor.start(this)
+        }
+        if (prefs.getBoolean(OsmSpeedMonitor.KEY_OSM_ENABLED, false)) {
+            OsmSpeedMonitor.start(this)
+        }
+
         val pad = (18 * resources.displayMetrics.density).toInt()
 
         val root = LinearLayout(this).apply {
@@ -68,15 +77,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        root.addView(Switch(this).apply {
-            text = "Bật chuyển đổi từ Google Maps"
-            isChecked = prefs.getBoolean(MapsListenerService.KEY_ENABLED, true)
-            setPadding(0, pad / 2, 0, pad / 4)
-            setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean(MapsListenerService.KEY_ENABLED, isChecked).apply()
-            }
-        })        root.addView(Button(this).apply {
-            text = "3. Cấp quyền GPS (báo Camera Waze)"
+        root.addView(Button(this).apply {
+            text = "3. Cấp quyền GPS (báo Camera & Tốc độ)"
             setOnClickListener {
                 ActivityCompat.requestPermissions(
                     this@MainActivity,
@@ -90,9 +92,27 @@ class MainActivity : AppCompatActivity() {
         })
 
         root.addView(Switch(this).apply {
+            text = "Bật chuyển đổi từ Google Maps"
+            isChecked = prefs.getBoolean(MapsListenerService.KEY_ENABLED, true)
+            setPadding(0, pad / 2, 0, pad / 4)
+            setOnCheckedChangeListener { _, isChecked ->
+                prefs.edit().putBoolean(MapsListenerService.KEY_ENABLED, isChecked).apply()
+            }
+        })
+
+        root.addView(Switch(this).apply {
+            text = "Chế độ mũi tên 1 dòng"
+            isChecked = prefs.getBoolean(MapsListenerService.KEY_SINGLE_LINE, false)
+            setPadding(0, 0, 0, pad / 4)
+            setOnCheckedChangeListener { _, isChecked ->
+                prefs.edit().putBoolean(MapsListenerService.KEY_SINGLE_LINE, isChecked).apply()
+            }
+        })
+
+        root.addView(Switch(this).apply {
             text = "Cảnh báo Camera phạt nguội (Waze)"
             isChecked = prefs.getBoolean(WazeCameraMonitor.KEY_WAZE_ENABLED, false)
-            setPadding(0, pad / 4, 0, pad / 2)
+            setPadding(0, pad / 4, 0, pad / 4)
             setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean(WazeCameraMonitor.KEY_WAZE_ENABLED, isChecked).apply()
                 if (isChecked) {
@@ -103,13 +123,17 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-
         root.addView(Switch(this).apply {
-            text = "Chế độ mũi tên 1 dòng"
-            isChecked = prefs.getBoolean(MapsListenerService.KEY_SINGLE_LINE, false)
+            text = "Cảnh báo tốc độ maxspeed (OSM)"
+            isChecked = prefs.getBoolean(OsmSpeedMonitor.KEY_OSM_ENABLED, false)
             setPadding(0, 0, 0, pad / 2)
             setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean(MapsListenerService.KEY_SINGLE_LINE, isChecked).apply()
+                prefs.edit().putBoolean(OsmSpeedMonitor.KEY_OSM_ENABLED, isChecked).apply()
+                if (isChecked) {
+                    OsmSpeedMonitor.start(this@MainActivity)
+                } else {
+                    OsmSpeedMonitor.stop()
+                }
             }
         })
 
