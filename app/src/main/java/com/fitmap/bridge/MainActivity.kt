@@ -75,7 +75,34 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean(MapsListenerService.KEY_ENABLED, isChecked).apply()
             }
+        })        root.addView(Button(this).apply {
+            text = "3. Cấp quyền GPS (báo Camera Waze)"
+            setOnClickListener {
+                ActivityCompat.requestPermissions(
+                    this@MainActivity,
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ),
+                    101
+                )
+            }
         })
+
+        root.addView(Switch(this).apply {
+            text = "Cảnh báo Camera phạt nguội (Waze)"
+            isChecked = prefs.getBoolean(WazeCameraMonitor.KEY_WAZE_ENABLED, false)
+            setPadding(0, pad / 4, 0, pad / 2)
+            setOnCheckedChangeListener { _, isChecked ->
+                prefs.edit().putBoolean(WazeCameraMonitor.KEY_WAZE_ENABLED, isChecked).apply()
+                if (isChecked) {
+                    WazeCameraMonitor.start(this@MainActivity)
+                } else {
+                    WazeCameraMonitor.stop()
+                }
+            }
+        })
+
 
         root.addView(Switch(this).apply {
             text = "Chế độ mũi tên 1 dòng"
